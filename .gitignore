@@ -1,0 +1,8 @@
+node_modules/
+dist/
+demo/dist/
+demo/assets/*.pdf
+*.log
+.DS_Store
+.vite/
+coverage/

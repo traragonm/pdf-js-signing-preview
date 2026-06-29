@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pdf-sign-widget — Demo ký tài liệu</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 14px system-ui, sans-serif; background: #0f1115; color: #eee; }
+
+      /* ---------- Landing ---------- */
+      .landing { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      .card { width: min(560px, 92vw); background: #161a22; border: 1px solid #262c38; border-radius: 14px; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+      .card h1 { margin: 0 0 4px; font-size: 20px; }
+      .card p { margin: 0 0 20px; color: #8b94a7; font-size: 13px; }
+      .card label { display: block; margin-bottom: 6px; color: #9ca3af; font-size: 13px; }
+      .card .docinput { width: 100%; padding: 12px 14px; font-size: 14px; color: #eee; background: #0f1320; border: 1px solid #2b3344; border-radius: 9px; }
+      .card .docinput:focus { outline: none; border-color: #2563eb; }
+      .card .sign-btn { width: 100%; margin-top: 16px; padding: 12px; font-size: 15px; font-weight: 600; color: #fff; background: #2563eb; border: none; border-radius: 9px; cursor: pointer; }
+      .card .sign-btn:hover { background: #1d4ed8; }
+      .samples { margin-top: 16px; font-size: 12px; color: #6b7280; }
+      .samples a { color: #60a5fa; cursor: pointer; text-decoration: none; margin-right: 10px; }
+      .samples a:hover { text-decoration: underline; }
+
+      /* ---------- Modal ---------- */
+      .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; }
+      .modal-backdrop.open { display: flex; }
+      .modal { width: 96vw; height: 94vh; background: #12151c; border: 1px solid #262c38; border-radius: 12px; overflow: hidden; display: grid; grid-template-rows: auto auto 1fr auto; grid-template-columns: 1fr 360px; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
+      .modal-head { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: #161a22; border-bottom: 1px solid #262c38; }
+      .modal-head h2 { margin: 0; font-size: 15px; }
+      .modal-head .close { background: transparent; border: none; color: #9ca3af; font-size: 20px; cursor: pointer; line-height: 1; }
+      .modal-head .close:hover { color: #fff; }
+
+      .toolbar { grid-column: 1 / 3; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: #161a22; border-bottom: 1px solid #262c38; }
+      .toolbar button, .toolbar select, .toolbar input { background: #232a36; color: #eee; border: 1px solid #313a4b; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+      .toolbar input { cursor: text; }
+      .toolbar input.url { width: 260px; }
+      .toolbar button:hover { background: #2c3543; }
+      .toolbar .sep { width: 1px; height: 24px; background: #313a4b; margin: 0 4px; }
+      .toolbar .go { background: #047857; border-color: #047857; }
+      .toolbar label { color: #9ca3af; display: inline-flex; align-items: center; gap: 6px; }
+
+      #viewer { position: relative; overflow: hidden; grid-row: 3; grid-column: 1; }
+      .inspector { grid-row: 3; grid-column: 2; background: #12151c; border-left: 1px solid #262c38; display: flex; flex-direction: column; min-height: 0; }
+      .inspector h3 { margin: 0; padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #8b94a7; border-bottom: 1px solid #262c38; }
+      .stat { padding: 8px 12px; border-bottom: 1px solid #1c2230; display: flex; justify-content: space-between; }
+      .stat b { color: #60a5fa; }
+      .json { flex: 1; margin: 0; padding: 12px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; color: #cbd3e1; white-space: pre; }
+      .copybar { padding: 8px 12px; border-top: 1px solid #262c38; display: flex; gap: 8px; }
+      .copybar button { flex: 1; background: #232a36; color: #eee; border: 1px solid #313a4b; border-radius: 6px; padding: 6px; cursor: pointer; }
+
+      .modal-foot { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #161a22; border-top: 1px solid #262c38; }
+      .modal-foot .hint { color: #6b7280; font-size: 12px; white-space: nowrap; }
+      .modal-foot .psw-palette { background: transparent; padding: 0; }
+      .modal-foot .spacer { flex: 1; }
+      .modal-foot .btn-exit { background: #232a36; color: #eee; border: 1px solid #313a4b; border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+      .modal-foot .btn-sign { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 8px 20px; font-weight: 600; cursor: pointer; }
+      .modal-foot .btn-sign:hover { background: #1d4ed8; }
+    </style>
+  </head>
+  <body>
+    <!-- ====== Màn khởi động ====== -->
+    <div class="landing" id="landing">
+      <div class="card">
+        <h1>Ký số tài liệu PDF</h1>
+        <p>Nhập đường dẫn tài liệu rồi bấm để mở màn hình đặt vị trí ký.</p>
+        <label for="doc-url">URL tài liệu PDF</label>
+        <input id="doc-url" class="docinput" type="text" placeholder="https://…/tai-lieu.pdf" />
+        <button id="open-sign" class="sign-btn">Thực hiện ký</button>
+        <div class="samples">
+          Hoặc dùng mẫu:
+          <a data-sample="assets/sample-2page.pdf">2 trang</a>
+          <a data-sample="assets/sample-120page.pdf">120 trang</a>
+          <a data-sample="assets/sample-rotated.pdf">Trang xoay</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== Modal màn hình ký ====== -->
+    <div class="modal-backdrop" id="sign-modal">
+      <div class="modal">
+        <div class="modal-head">
+          <h2 id="modal-title">Đặt vị trí ký</h2>
+          <button class="close" id="modal-close" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="toolbar">
+          <label>URL chữ ký:
+            <input id="sig-url" class="url" type="text" placeholder="https://…/chuky.png" />
+          </label>
+          <button id="sig-add-palette" class="go">Thêm vào palette</button>
+          <button id="sig-add-page">Đặt vào trang</button>
+          <span class="sep"></span>
+          <button id="add-image">+ Ảnh mẫu</button>
+          <button id="add-text">+ Text</button>
+          <button id="add-imagetext">+ Ảnh+Text</button>
+          <button id="add-invisible">+ Vô hình</button>
+          <span class="sep"></span>
+          <button id="zoom-out">−</button>
+          <span id="zoom-label">125%</span>
+          <button id="zoom-in">+</button>
+          <span class="sep"></span>
+          <label>Trang: <input id="goto" type="number" min="1" value="1" style="width:64px" /></label>
+          <button id="goto-btn">Đi tới</button>
+          <button id="clear">Xóa hết</button>
+        </div>
+
+        <div id="viewer"></div>
+
+        <div class="inspector">
+          <h3>Inspector — Live JSON</h3>
+          <div class="stat"><span>Tổng chữ ký</span><b id="count">0</b></div>
+          <div class="stat"><span>Trang có chữ ký</span><b id="pages">—</b></div>
+          <pre id="json" class="json">{}</pre>
+          <div class="copybar">
+            <button id="copy">Copy JSON</button>
+            <button id="copy-sign">Copy payload</button>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <span class="hint">Kéo chữ ký thả vào trang →</span>
+          <div id="palette-host"></div>
+          <span class="spacer"></span>
+          <button class="btn-exit" id="btn-exit">Thoát</button>
+          <button class="btn-sign" id="btn-sign">Ký số</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
